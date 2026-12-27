@@ -14,6 +14,7 @@ const purchaseRoutes = require("./routes/purchaseRoutes");
 const purchaseReceivingRoutes = require("./routes/purchaseReceivingRoutes");
 const saleRoutes = require("./routes/saleRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
+const systemSettingRoutes = require("./routes/systemSettingRoutes");
 
 const app = express();
 
@@ -36,6 +37,7 @@ app.use("/api/purchases", purchaseRoutes);
 app.use("/api/purchase-receiving", purchaseReceivingRoutes);
 app.use("/api/sales", saleRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/settings", systemSettingRoutes);
 
 // Health Check API
 app.get("/", (req, res) => {

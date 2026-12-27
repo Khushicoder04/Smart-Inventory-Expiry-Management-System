@@ -15,6 +15,13 @@ export function AuthProvider({ children }) {
 
   const [loading, setLoading] = useState(false);
 
+  const updateUser = (userData) => {
+    if (!userData) return;
+
+    localStorage.setItem("sism_user", JSON.stringify(userData));
+    setUser(userData);
+  };
+
   const saveSession = (data) => {
     const { token, user: userData } = data;
 
@@ -23,8 +30,7 @@ export function AuthProvider({ children }) {
     }
 
     localStorage.setItem("sism_token", token);
-    localStorage.setItem("sism_user", JSON.stringify(userData));
-    setUser(userData);
+    updateUser(userData);
   };
 
   const login = async (email, password) => {
@@ -84,7 +90,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, login, register, logout, loading }}
+      value={{ user, login, register, logout, loading, updateUser }}
     >
       {children}
     </AuthContext.Provider>

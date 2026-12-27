@@ -11,6 +11,10 @@ import Inventory from "./pages/Inventory";
 import Suppliers from "./pages/Suppliers";
 import Purchases from "./pages/Purchases";
 import Sales from "./pages/Sales";
+import Expiry from "./pages/Expiry";
+import Reports from "./pages/Reports";
+import Users from "./pages/Users";
+import Settings from "./pages/Settings";
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth();
@@ -74,6 +78,35 @@ function AppRoutes() {
     </ProtectedRoute>
   }
 />
+
+<Route
+  path="/expiry"
+  element={
+    <ProtectedRoute>
+      <Expiry />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/reports"
+  element={
+    <ProtectedRoute>
+      <Reports />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/users"
+  element={
+    <ProtectedRoute>
+      <Users />
+    </ProtectedRoute>
+  }
+/>
+
+<Route path="/settings" element={<Settings />} />
 
       <Route
         path="*"
