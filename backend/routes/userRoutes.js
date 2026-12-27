@@ -19,7 +19,7 @@ const {
 
 router.use(protect, authorize("Admin"));
 
-
+//to get all the users
 router.get("/", getAllUsers);
 
 
