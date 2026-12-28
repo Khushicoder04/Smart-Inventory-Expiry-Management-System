@@ -29,8 +29,8 @@ export default function Register() {
     e.preventDefault();
     setError("");
 
-    if (password.length < 6) {
-      setError("Password must contain at least 6 characters.");
+    if (password.length < 8) {
+  setError("Password must contain at least 8 characters.");
       return;
     }
 
@@ -183,7 +183,7 @@ export default function Register() {
                 <input
                   type={showPassword ? "text" : "password"}
                   required
-                  minLength={6}
+                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a password"
@@ -200,7 +200,7 @@ export default function Register() {
                 </button>
               </div>
               <p className="mt-1.5 text-xs text-slate-400">
-                Use at least 6 characters.
+                Use at least 8 characters.
               </p>
             </div>
 
@@ -249,6 +249,22 @@ export default function Register() {
             <ShieldCheck size={16} className="text-emerald-500" />
             Your account details are securely protected.
           </div>
+            <div className="mt-5 flex justify-center gap-5 text-xs">
+  <Link
+    to="/privacy-policy"
+    className="text-slate-500 hover:text-blue-600"
+  >
+    Privacy Policy
+  </Link>
+
+  <Link
+    to="/cookie-policy"
+    className="text-slate-500 hover:text-blue-600"
+  >
+    Cookie Policy
+  </Link>
+</div>
+
         </div>
       </section>
     </main>

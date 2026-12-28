@@ -275,8 +275,24 @@ export default function Login() {
   </p>
 
   <p className="mt-8 text-xs text-slate-400">
-    © 2026 SISM · Smart Inventory & Expiry Management
-  </p>
+  © 2026 SISM · Smart Inventory & Expiry Management
+</p>
+
+<div className="mt-3 flex justify-center gap-5 text-xs">
+  <Link
+    to="/privacy-policy"
+    className="text-slate-500 hover:text-blue-600"
+  >
+    Privacy Policy
+  </Link>
+
+  <Link
+    to="/cookie-policy"
+    className="text-slate-500 hover:text-blue-600"
+  >
+    Cookie Policy
+  </Link>
+</div>
 </div>
 
         </div>

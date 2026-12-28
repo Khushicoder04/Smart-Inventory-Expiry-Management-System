@@ -2,13 +2,37 @@
 const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 
+const COOKIE_NAME = "sism_token";
+const TOKEN_EXPIRY = "7d";
+const COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
 // Generate JWT token
 const generateToken = (userId) => {
   return jwt.sign(
     { id: userId },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: TOKEN_EXPIRY }
   );
+};
+
+// Shared cookie configuration
+const getCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.COOKIE_SAME_SITE || "lax",
+  maxAge: COOKIE_MAX_AGE,
+  path: "/",
+});
+
+// Set authentication cookie
+const setAuthCookie = (res, token) => {
+  res.cookie(COOKIE_NAME, token, getCookieOptions());
+};
+
+// Clear authentication cookie
+const clearAuthCookie = (res) => {
+  const { maxAge, ...options } = getCookieOptions();
+  res.clearCookie(COOKIE_NAME, options);
 };
 
 // Register new user
@@ -19,27 +43,27 @@ const register = async (req, res) => {
     if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
-        message: "Name, email and password are required"
+        message: "Name, email and password are required",
       });
     }
 
     if (password.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "Password must contain at least 8 characters"
+        message: "Password must contain at least 8 characters",
       });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
 
     const existingUser = await User.findOne({
-      email: normalizedEmail
+      email: normalizedEmail,
     });
 
     if (existingUser) {
       return res.status(409).json({
         success: false,
-        message: "An account with this email already exists"
+        message: "An account with this email already exists",
       });
     }
 
@@ -47,16 +71,17 @@ const register = async (req, res) => {
       name,
       email: normalizedEmail,
       password,
-      phone
+      phone,
     });
 
     const token = generateToken(user._id);
 
+    setAuthCookie(res, token);
+
     return res.status(201).json({
       success: true,
       message: "Registration successful",
-      token,
-      user
+      user,
     });
   } catch (error) {
     console.error("Registration Error:", error);
@@ -64,7 +89,6 @@ const register = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Registration failed",
-      error: error.message
     });
   }
 };
@@ -77,25 +101,25 @@ const login = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({
         success: false,
-        message: "Email and password are required"
+        message: "Email and password are required",
       });
     }
 
     const user = await User.findOne({
-      email: email.trim().toLowerCase()
+      email: email.trim().toLowerCase(),
     }).select("+password");
 
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password"
+        message: "Invalid email or password",
       });
     }
 
     if (!user.isActive) {
       return res.status(403).json({
         success: false,
-        message: "Your account has been deactivated"
+        message: "Your account has been deactivated",
       });
     }
 
@@ -104,11 +128,12 @@ const login = async (req, res) => {
 
     const token = generateToken(user._id);
 
+    setAuthCookie(res, token);
+
     return res.status(200).json({
       success: true,
       message: "Login successful",
-      token,
-      user
+      user,
     });
   } catch (error) {
     console.error("Login Error:", error);
@@ -116,9 +141,18 @@ const login = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Login failed",
-      error: error.message
     });
   }
+};
+
+// Logout
+const logout = (req, res) => {
+  clearAuthCookie(res);
+
+  return res.status(200).json({
+    success: true,
+    message: "Logged out successfully",
+  });
 };
 
 // Get logged-in user's profile
@@ -129,20 +163,20 @@ const getMe = async (req, res) => {
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "User not found"
+        message: "User not found",
       });
     }
 
     return res.status(200).json({
       success: true,
-      user
+      user,
     });
   } catch (error) {
     console.error("Get Profile Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to fetch profile"
+      message: "Unable to fetch profile",
     });
   }
 };
@@ -157,15 +191,19 @@ const updateProfile = async (req, res) => {
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "User not found"
+        message: "User not found",
       });
     }
 
     if (name !== undefined) {
-      if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 60) {
+      if (
+        typeof name !== "string" ||
+        name.trim().length < 2 ||
+        name.trim().length > 60
+      ) {
         return res.status(400).json({
           success: false,
-          message: "Name must contain between 2 and 60 characters"
+          message: "Name must contain between 2 and 60 characters",
         });
       }
 
@@ -173,10 +211,13 @@ const updateProfile = async (req, res) => {
     }
 
     if (email !== undefined) {
-      if (typeof email !== "string" || !/^\S+@\S+\.\S+$/.test(email.trim())) {
+      if (
+        typeof email !== "string" ||
+        !/^\S+@\S+\.\S+$/.test(email.trim())
+      ) {
         return res.status(400).json({
           success: false,
-          message: "Please enter a valid email address"
+          message: "Please enter a valid email address",
         });
       }
 
@@ -184,13 +225,13 @@ const updateProfile = async (req, res) => {
 
       const existingUser = await User.findOne({
         email: normalizedEmail,
-        _id: { $ne: user._id }
+        _id: { $ne: user._id },
       });
 
       if (existingUser) {
         return res.status(409).json({
           success: false,
-          message: "Email already registered"
+          message: "Email already registered",
         });
       }
 
@@ -206,14 +247,14 @@ const updateProfile = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: "Profile updated successfully",
-      user
+      user,
     });
   } catch (error) {
     console.error("Update Profile Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to update profile"
+      message: "Unable to update profile",
     });
   }
 };
@@ -226,21 +267,21 @@ const changePassword = async (req, res) => {
     if (!currentPassword || !newPassword || !confirmPassword) {
       return res.status(400).json({
         success: false,
-        message: "All password fields are required"
+        message: "All password fields are required",
       });
     }
 
     if (newPassword.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "New password must contain at least 8 characters"
+        message: "New password must contain at least 8 characters",
       });
     }
 
     if (newPassword !== confirmPassword) {
       return res.status(400).json({
         success: false,
-        message: "New password and confirmation do not match"
+        message: "New password and confirmation do not match",
       });
     }
 
@@ -249,7 +290,7 @@ const changePassword = async (req, res) => {
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: "User not found"
+        message: "User not found",
       });
     }
 
@@ -258,30 +299,32 @@ const changePassword = async (req, res) => {
     if (!isPasswordCorrect) {
       return res.status(401).json({
         success: false,
-        message: "Current password is incorrect"
+        message: "Current password is incorrect",
       });
     }
 
     if (await user.comparePassword(newPassword)) {
       return res.status(400).json({
         success: false,
-        message: "New password must be different from your current password"
+        message: "New password must be different from your current password",
       });
     }
 
     user.password = newPassword;
     await user.save();
 
+    clearAuthCookie(res);
+
     return res.status(200).json({
       success: true,
-      message: "Password changed successfully. Please log in again."
+      message: "Password changed successfully. Please log in again.",
     });
   } catch (error) {
     console.error("Change Password Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to change password"
+      message: "Unable to change password",
     });
   }
 };
@@ -289,7 +332,8 @@ const changePassword = async (req, res) => {
 module.exports = {
   register,
   login,
+  logout,
   getMe,
   updateProfile,
-  changePassword
+  changePassword,
 };

@@ -16,22 +16,22 @@ const {
   authorize
 } = require("../middleware/authMiddleware");
 
-
+// All user management routes require Admin authentication
 router.use(protect, authorize("Admin"));
 
-//to get all the users
+// Get all users
 router.get("/", getAllUsers);
 
-
+// Create user
 router.post("/", createUser);
 
-
+// Get individual user
 router.get("/:id", getUserById);
 
-
+// Update user
 router.put("/:id", updateUser);
 
-
+// Delete user
 router.delete("/:id", deleteUser);
 
 module.exports = router;

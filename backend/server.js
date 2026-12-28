@@ -1,9 +1,11 @@
 
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
 require("dotenv").config();
 
 const connectDB = require("./config/db");
+
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 const categoryRoutes = require("./routes/categoryRoutes");
@@ -18,15 +20,27 @@ const systemSettingRoutes = require("./routes/systemSettingRoutes");
 
 const app = express();
 
+// Allowed frontend origin
+const allowedOrigin =
+  process.env.CLIENT_URL || "http://localhost:5173";
+
 // Middleware
-app.use(cors({
-  origin: process.env.CLIENT_URL || "http://localhost:5173",
-  credentials: true
-}));
+app.use(
+  cors({
+    origin: allowedOrigin,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+  })
+);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-// Authentication Routes
+
+// Parse cookies
+app.use(cookieParser());
+
+// Authentication and application routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/categories", categoryRoutes);
@@ -43,7 +57,7 @@ app.use("/api/settings", systemSettingRoutes);
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "SISM Backend API is running successfully!"
+    message: "SISM Backend API is running successfully!",
   });
 });
 

@@ -15,16 +15,39 @@ import Expiry from "./pages/Expiry";
 import Reports from "./pages/Reports";
 import Users from "./pages/Users";
 import Settings from "./pages/Settings";
+import PrivacyPolicy from "./pages/PrivacyPolicy";
+import CookiePolicy from "./pages/CookiePolicy";
+import CookieConsent from "./components/CookieConsent";
+
+function LoadingScreen() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#f6f8fc]">
+      <div className="text-center">
+        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
+        <p className="mt-4 text-sm font-medium text-gray-600">
+          Restoring your session...
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function ProtectedRoute({ children }) {
-  const { user } = useAuth();
-  const token = localStorage.getItem("sism_token");
+  const { user, loading } = useAuth();
 
-  return token && user ? children : <Navigate to="/login" replace />;
+  if (loading) {
+    return <LoadingScreen />;
+  }
+
+  return user ? children : <Navigate to="/login" replace />;
 }
 
 function AppRoutes() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <LoadingScreen />;
+  }
 
   return (
     <Routes>
@@ -38,75 +61,25 @@ function AppRoutes() {
         element={user ? <Navigate to="/dashboard" replace /> : <Register />}
       />
 
-      <Route path="/dashboard" element={
-        <ProtectedRoute><Dashboard /></ProtectedRoute>
-      } />
+      <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+      <Route path="/products" element={<ProtectedRoute><Products /></ProtectedRoute>} />
+      <Route path="/categories" element={<ProtectedRoute><Categories /></ProtectedRoute>} />
+      <Route path="/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
+      <Route path="/suppliers" element={<ProtectedRoute><Suppliers /></ProtectedRoute>} />
+      <Route path="/purchases" element={<ProtectedRoute><Purchases /></ProtectedRoute>} />
+      <Route path="/sales" element={<ProtectedRoute><Sales /></ProtectedRoute>} />
+      <Route path="/expiry" element={<ProtectedRoute><Expiry /></ProtectedRoute>} />
+      <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
+      <Route path="/users" element={<ProtectedRoute><Users /></ProtectedRoute>} />
+      <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
 
-      <Route path="/products" element={
-        <ProtectedRoute><Products /></ProtectedRoute>
-      } />
+      <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+      <Route path="/cookie-policy" element={<CookiePolicy />} />
 
-      <Route path="/categories" element={
-        <ProtectedRoute><Categories /></ProtectedRoute>
-      } />
-
-      <Route path="/inventory" element={
-        <ProtectedRoute><Inventory /></ProtectedRoute>
-      } />
       <Route
-  path="/suppliers"
-  element={
-    <ProtectedRoute>
-      <Suppliers />
-    </ProtectedRoute>
-  }
-/>
-<Route
-  path="/purchases"
-  element={
-    <ProtectedRoute>
-      <Purchases />
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/sales"
-  element={
-    <ProtectedRoute>
-      <Sales />
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/expiry"
-  element={
-    <ProtectedRoute>
-      <Expiry />
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/reports"
-  element={
-    <ProtectedRoute>
-      <Reports />
-    </ProtectedRoute>
-  }
-/>
-
-<Route
-  path="/users"
-  element={
-    <ProtectedRoute>
-      <Users />
-    </ProtectedRoute>
-  }
-/>
-
-<Route path="/settings" element={<Settings />} />
+        path="/"
+        element={<Navigate to={user ? "/dashboard" : "/login"} replace />}
+      />
 
       <Route
         path="*"
@@ -121,6 +94,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <AppRoutes />
+        <CookieConsent />
       </AuthProvider>
     </BrowserRouter>
   );

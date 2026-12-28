@@ -91,7 +91,7 @@ function Field({ label, value, onChange, type = "text", placeholder, min }) {
 }
 
 export default function Settings() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logout } = useAuth();
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -367,15 +367,10 @@ export default function Settings() {
   return (
     <div className="flex min-h-screen bg-[#f6f8fc]">
       <Sidebar
-        collapsed={collapsed}
-        setCollapsed={setCollapsed}
-        onLogout={() => {
-          localStorage.removeItem("sism_token");
-          localStorage.removeItem("sism_user");
-          window.location.href = "/login";
-        }}
-        user={user}
-      />
+  collapsed={collapsed}
+  setCollapsed={setCollapsed}
+  user={user}
+/>
 
       <div className="min-w-0 flex-1">
         <Topbar

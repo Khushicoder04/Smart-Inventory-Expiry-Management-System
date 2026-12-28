@@ -3,30 +3,26 @@ import axios from "axios";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+  withCredentials: true,
   headers: {
-    "Content-Type": "application/json"
-  }
+    "Content-Type": "application/json",
+  },
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("sism_token");
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-
-  return config;
-});
-
+// Handle expired or invalid sessions
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem("sism_token");
-      localStorage.removeItem("sism_user");
+      const isLoginRequest = error.config?.url?.includes("/auth/login");
+      const isRegisterRequest = error.config?.url?.includes("/auth/register");
+      const isLogoutRequest = error.config?.url?.includes("/auth/logout");
+      const isMeRequest = error.config?.url?.includes("/auth/me");
 
-      if (!window.location.pathname.includes("/login")) {
-        window.location.href = "/login";
+      if (!isLoginRequest && !isRegisterRequest && !isLogoutRequest && !isMeRequest) {
+        if (!window.location.pathname.includes("/login")) {
+          window.location.href = "/login";
+        }
       }
     }
 
