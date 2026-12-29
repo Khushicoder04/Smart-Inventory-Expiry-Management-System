@@ -76,8 +76,7 @@ export default function Login() {
         <div
           className="absolute right-0 top-0 h-full w-full opacity-[0.07]"
           style={{
-            backgroundImage:
-              "radial-gradient(#93c5fd 1px, transparent 1px)",
+            backgroundImage: "radial-gradient(#93c5fd 1px, transparent 1px)",
             backgroundSize: "28px 28px",
           }}
         />
@@ -224,6 +223,7 @@ export default function Login() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@company.com"
+                  autoComplete="email"
                   className="w-full rounded-xl border border-slate-200 bg-white py-4 pl-12 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                 />
               </div>
@@ -238,7 +238,7 @@ export default function Login() {
 
                 <Link
                   to="/forgot-password"
-                  className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                  className="text-xs font-semibold text-blue-600 transition hover:text-blue-700 hover:underline"
                 >
                   Forgot Password?
                 </Link>
@@ -256,6 +256,7 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter your password"
+                  autoComplete="current-password"
                   className="w-full rounded-xl border border-slate-200 bg-white py-4 pl-12 pr-12 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
                 />
 

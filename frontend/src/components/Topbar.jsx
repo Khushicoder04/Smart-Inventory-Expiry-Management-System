@@ -1,7 +1,18 @@
 
-import { Search, Bell, Menu, CalendarDays } from "lucide-react";
+import {
+  Search,
+  Bell,
+  Menu,
+  CalendarDays,
+  Sun,
+  Moon,
+} from "lucide-react";
+
+import { useTheme } from "../context/ThemeContext";
 
 export default function Topbar({ user, onMenuClick }) {
+  const { theme, toggleTheme } = useTheme();
+
   const today = new Date().toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
@@ -46,6 +57,17 @@ export default function Topbar({ user, onMenuClick }) {
             className="w-52 rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10 xl:w-64"
           />
         </div>
+
+        {/* Theme Toggle */}
+        <button
+          type="button"
+          onClick={toggleTheme}
+          className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:border-blue-300 hover:text-blue-600"
+          title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+          aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
+        >
+          {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
+        </button>
 
         <button
           className="relative rounded-xl border border-slate-200 p-2.5 text-slate-500 transition hover:bg-slate-50 hover:text-blue-600"

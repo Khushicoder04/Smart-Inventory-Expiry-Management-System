@@ -2,6 +2,8 @@
 const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 const { OAuth2Client } = require("google-auth-library");
+const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -422,10 +424,182 @@ const changePassword = async (req, res) => {
   }
 };
 
+// Forgot Password - send password reset email
+const forgotPassword = async (req, res) => {
+  try {
+    const email = req.body.email?.trim().toLowerCase();
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Email address is required",
+      });
+    }
+
+    const user = await User.findOne({ email });
+
+    // Always return the same message to prevent email enumeration
+    const response = {
+      success: true,
+      message: "If an account exists with this email, a password reset link has been sent.",
+    };
+
+    if (!user || !user.isActive) {
+      return res.status(200).json(response);
+    }
+
+    // Generate a secure random token
+    const resetToken = crypto.randomBytes(32).toString("hex");
+
+    // Store only the hashed token in MongoDB
+    user.passwordResetToken = crypto
+      .createHash("sha256")
+      .update(resetToken)
+      .digest("hex");
+
+    user.passwordResetExpires = Date.now() + 15 * 60 * 1000;
+
+    await user.save();
+
+    const frontendUrl = process.env.CLIENT_URL;
+
+    if (!frontendUrl || !process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+      user.passwordResetToken = undefined;
+      user.passwordResetExpires = undefined;
+      await user.save();
+
+      console.error("Password reset email environment variables are missing");
+
+      return res.status(500).json({
+        success: false,
+        message: "Email service is not configured",
+      });
+    }
+
+ console.log("SMTP CHECK:", {
+  user: process.env.GMAIL_USER,
+  passwordExists: Boolean(process.env.GMAIL_APP_PASSWORD),
+  passwordLength: process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "").length,
+});
+
+    const transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: {
+        user: process.env.GMAIL_USER,
+        pass: process.env.GMAIL_APP_PASSWORD,
+      },
+    });
+
+    const resetUrl = `${frontendUrl.replace(/\/$/, "")}/reset-password/${resetToken}`;
+
+    await transporter.sendMail({
+      from: `"SISM Support" <${process.env.GMAIL_USER}>`,
+      to: user.email,
+      subject: "Reset Your SISM Password",
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 25px;">
+          <h2 style="color: #2563eb;">SISM Password Reset</h2>
+          <p>Hello ${user.name},</p>
+          <p>We received a request to reset your SISM account password.</p>
+          <p>Click the button below to create a new password:</p>
+          <a href="${resetUrl}"
+             style="display: inline-block; background: #2563eb; color: white;
+             padding: 12px 22px; text-decoration: none; border-radius: 6px;">
+            Reset Password
+          </a>
+          <p>This link expires in 15 minutes and can only be used once.</p>
+          <p>If you did not request this, you can ignore this email.</p>
+          <p>— SISM Support Team</p>
+        </div>
+      `,
+    });
+
+    return res.status(200).json(response);
+  } catch (error) {
+    console.error("Forgot Password Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to send password reset email. Please try again.",
+    });
+  }
+};
+
+
+// Reset Password - verify token and save new password
+const resetPassword = async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { password, confirmPassword } = req.body;
+
+    if (!token || !password || !confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "All fields are required",
+      });
+    }
+
+    if (typeof password !== "string" || password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must contain at least 8 characters",
+      });
+    }
+
+    if (password !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Passwords do not match",
+      });
+    }
+
+    const hashedToken = crypto
+      .createHash("sha256")
+      .update(token)
+      .digest("hex");
+
+    const user = await User.findOne({
+      passwordResetToken: hashedToken,
+      passwordResetExpires: { $gt: Date.now() },
+    }).select("+passwordResetToken +passwordResetExpires");
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Password reset link is invalid or expired",
+      });
+    }
+
+    // Set the new password; the User model hashes it before saving
+    user.password = password;
+    user.authProvider = "local";
+
+    // Make the reset token unusable after a successful reset
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password reset successful. You can now log in.",
+    });
+  } catch (error) {
+    console.error("Reset Password Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to reset password",
+    });
+  }
+};
+
 module.exports = {
   register,
   login,
   googleLogin,
+  forgotPassword,
+  resetPassword,
   logout,
   getMe,
   updateProfile,

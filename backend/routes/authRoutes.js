@@ -6,6 +6,8 @@ const {
   register,
   login,
   googleLogin,
+  forgotPassword,
+  resetPassword,
   logout,
   getMe,
   updateProfile,
@@ -19,6 +21,8 @@ router.post("/register", register);
 router.post("/login", login);
 router.post("/google", googleLogin);
 router.post("/logout", logout);
+router.post("/forgot-password", forgotPassword);
+router.post("/reset-password/:token", resetPassword);
 
 // Protected authentication routes
 router.get("/me", protect, getMe);

@@ -19,6 +19,8 @@ import Sidebar from "../components/Sidebar";
 import Topbar from "../components/Topbar";
 import { useAuth } from "../context/AuthContext";
 import api from "../services/api";
+import { useTheme } from "../context/ThemeContext";
+import { Sun, Moon, Monitor } from "lucide-react";
 
 const defaultSettings = {
   business: {
@@ -96,6 +98,7 @@ export default function Settings() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [activeTab, setActiveTab] = useState("profile");
+  const { theme, setTheme } = useTheme();
 
   const [profile, setProfile] = useState({
     name: user?.name || "",
@@ -330,16 +333,17 @@ export default function Settings() {
   };
 
   const tabs = [
-    { id: "profile", label: "Personal Account", icon: User },
-    { id: "security", label: "Security", icon: Lock },
-    ...(isAdmin
-      ? [
-          { id: "business", label: "Business Details", icon: Building2 },
-          { id: "inventory", label: "Inventory", icon: Package },
-          { id: "notifications", label: "Notifications", icon: Bell },
-        ]
-      : []),
-  ];
+  { id: "profile", label: "Personal Account", icon: User },
+  { id: "security", label: "Security", icon: Lock },
+  { id: "appearance", label: "Appearance", icon: SettingsIcon },
+  ...(isAdmin
+    ? [
+        { id: "business", label: "Business Details", icon: Building2 },
+        { id: "inventory", label: "Inventory", icon: Package },
+        { id: "notifications", label: "Notifications", icon: Bell },
+      ]
+    : []),
+];
 
   const tabButton = (tab) => {
     const Icon = tab.icon;
@@ -836,6 +840,74 @@ export default function Settings() {
                   )}
                 </>
               )}
+
+              {activeTab === "appearance" && (
+  <div className="max-w-2xl">
+    <div className="mb-6">
+      <h2 className="text-lg font-bold text-gray-900">
+        Appearance Settings
+      </h2>
+      <p className="mt-1 text-sm text-gray-500">
+        Personalize how SISM looks on your device.
+      </p>
+    </div>
+
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <button
+        type="button"
+        onClick={() => setTheme("light")}
+        className={`rounded-2xl border-2 p-5 text-left transition ${
+          theme === "light"
+            ? "border-blue-600 bg-blue-50"
+            : "border-gray-200 bg-white hover:border-blue-300"
+        }`}
+      >
+        <Sun size={25} className="mb-4 text-amber-500" />
+        <h3 className="font-bold text-gray-900">Light Mode</h3>
+        <p className="mt-1 text-xs text-gray-500">
+          Clean and bright appearance.
+        </p>
+        {theme === "light" && (
+          <p className="mt-3 text-xs font-bold text-blue-600">
+            ✓ Currently selected
+          </p>
+        )}
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setTheme("dark")}
+        className={`rounded-2xl border-2 p-5 text-left transition ${
+          theme === "dark"
+            ? "border-blue-500 bg-slate-800"
+            : "border-gray-200 bg-white hover:border-blue-300"
+        }`}
+      >
+        <Moon size={25} className="mb-4 text-blue-500" />
+        <h3 className={`font-bold ${
+          theme === "dark" ? "text-white" : "text-gray-900"
+        }`}>
+          Dark Mode
+        </h3>
+        <p className={`mt-1 text-xs ${
+          theme === "dark" ? "text-slate-300" : "text-gray-500"
+        }`}>
+          Comfortable dark appearance.
+        </p>
+        {theme === "dark" && (
+          <p className="mt-3 text-xs font-bold text-blue-400">
+            ✓ Currently selected
+          </p>
+        )}
+      </button>
+    </div>
+
+    <p className="mt-5 text-xs text-gray-500">
+      Your theme preference is saved automatically and applies across SISM.
+    </p>
+  </div>
+)}
+
             </section>
           </div>
         </main>
