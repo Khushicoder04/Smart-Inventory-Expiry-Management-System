@@ -1,7 +1,8 @@
 
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Link } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { GoogleLogin } from "@react-oauth/google";
+
 import {
   Boxes,
   Eye,
@@ -15,17 +16,19 @@ import {
   TrendingUp,
   Sparkles,
 } from "lucide-react";
+
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
   const navigate = useNavigate();
-  const { login, loading } = useAuth();
+  const { login, googleLogin, loading } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 
+  // Email and password login
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -39,6 +42,28 @@ export default function Login() {
     }
   };
 
+  // Google login
+  const handleGoogleSuccess = async (response) => {
+    setError("");
+
+    if (!response.credential) {
+      setError("Google authentication failed. Please try again.");
+      return;
+    }
+
+    const result = await googleLogin(response.credential);
+
+    if (result.success) {
+      navigate("/dashboard");
+    } else {
+      setError(result.message);
+    }
+  };
+
+  const handleGoogleError = () => {
+    setError("Google login failed. Please try again.");
+  };
+
   return (
     <main className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-2">
 
@@ -48,7 +73,8 @@ export default function Login() {
         <div className="absolute -left-32 -top-32 h-96 w-96 rounded-full bg-blue-600/20 blur-[100px]" />
         <div className="absolute -bottom-40 right-0 h-[450px] w-[450px] rounded-full bg-indigo-600/20 blur-[120px]" />
 
-        <div className="absolute right-0 top-0 h-full w-full opacity-[0.07]"
+        <div
+          className="absolute right-0 top-0 h-full w-full opacity-[0.07]"
           style={{
             backgroundImage:
               "radial-gradient(#93c5fd 1px, transparent 1px)",
@@ -150,6 +176,7 @@ export default function Login() {
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-600/20">
               <Boxes size={26} />
             </div>
+
             <div>
               <h1 className="text-2xl font-bold text-slate-900">SISM</h1>
               <p className="text-[10px] font-semibold uppercase tracking-[2px] text-slate-500">
@@ -176,6 +203,7 @@ export default function Login() {
             </p>
           </div>
 
+          {/* EMAIL LOGIN */}
           <form onSubmit={handleSubmit} className="space-y-6">
 
             {/* EMAIL */}
@@ -207,6 +235,13 @@ export default function Login() {
                 <label className="text-sm font-semibold text-slate-700">
                   Password
                 </label>
+
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                >
+                  Forgot Password?
+                </Link>
               </div>
 
               <div className="relative">
@@ -237,7 +272,10 @@ export default function Login() {
 
             {/* ERROR */}
             {error && (
-              <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600">
+              <div
+                role="alert"
+                className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-600"
+              >
                 {error}
               </div>
             )}
@@ -249,6 +287,7 @@ export default function Login() {
               className="group flex w-full items-center justify-center gap-3 rounded-xl bg-blue-600 py-4 font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-xl hover:shadow-blue-600/25 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading ? "Signing in..." : "Sign In to Dashboard"}
+
               {!loading && (
                 <ArrowRight
                   size={19}
@@ -258,42 +297,67 @@ export default function Login() {
             </button>
           </form>
 
+          {/* DIVIDER */}
+          <div className="my-7 flex items-center gap-4">
+            <div className="h-px flex-1 bg-slate-200" />
+            <span className="text-xs font-medium text-slate-400">
+              OR CONTINUE WITH
+            </span>
+            <div className="h-px flex-1 bg-slate-200" />
+          </div>
+
+          {/* GOOGLE LOGIN */}
+          <div className="flex min-h-[44px] justify-center">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              useOneTap={false}
+              theme="outline"
+              size="large"
+              shape="rectangular"
+              text="continue_with"
+              width="400"
+            />
+          </div>
+
+          {/* SECURITY */}
           <div className="mt-9 flex items-center justify-center gap-2 text-xs text-slate-400">
             <ShieldCheck size={16} className="text-emerald-500" />
             Your account is protected with secure authentication.
           </div>
 
+          {/* REGISTER */}
           <div className="mt-8 text-center">
-  <p className="text-sm text-slate-500">
-    Don't have an account?{" "}
-    <Link
-      to="/register"
-      className="font-semibold text-blue-600 hover:text-blue-700"
-    >
-      Create an account
-    </Link>
-  </p>
+            <p className="text-sm text-slate-500">
+              Don't have an account?{" "}
+              <Link
+                to="/register"
+                className="font-semibold text-blue-600 hover:text-blue-700"
+              >
+                Create an account
+              </Link>
+            </p>
 
-  <p className="mt-8 text-xs text-slate-400">
-  © 2026 SISM · Smart Inventory & Expiry Management
-</p>
+            <p className="mt-8 text-xs text-slate-400">
+              © 2026 SISM · Smart Inventory & Expiry Management
+            </p>
 
-<div className="mt-3 flex justify-center gap-5 text-xs">
-  <Link
-    to="/privacy-policy"
-    className="text-slate-500 hover:text-blue-600"
-  >
-    Privacy Policy
-  </Link>
+            <div className="mt-3 flex justify-center gap-5 text-xs">
+              <Link
+                to="/privacy-policy"
+                className="text-slate-500 hover:text-blue-600"
+              >
+                Privacy Policy
+              </Link>
 
-  <Link
-    to="/cookie-policy"
-    className="text-slate-500 hover:text-blue-600"
-  >
-    Cookie Policy
-  </Link>
-</div>
-</div>
+              <Link
+                to="/cookie-policy"
+                className="text-slate-500 hover:text-blue-600"
+              >
+                Cookie Policy
+              </Link>
+            </div>
+          </div>
 
         </div>
       </section>

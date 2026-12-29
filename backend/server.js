@@ -20,14 +20,23 @@ const systemSettingRoutes = require("./routes/systemSettingRoutes");
 
 const app = express();
 
-// Allowed frontend origin
-const allowedOrigin =
-  process.env.CLIENT_URL || "http://localhost:5173";
+// Allow local development and deployed frontend
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "https://sism-frontend.onrender.com",
+  process.env.CLIENT_URL,
+].filter(Boolean);
 
-// Middleware
 app.use(
   cors({
-    origin: allowedOrigin,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Origin not allowed by CORS"));
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
@@ -36,11 +45,9 @@ app.use(
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-// Parse cookies
 app.use(cookieParser());
 
-// Authentication and application routes
+// Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/categories", categoryRoutes);
@@ -53,7 +60,7 @@ app.use("/api/sales", saleRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/settings", systemSettingRoutes);
 
-// Health Check API
+// Health check
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
@@ -61,10 +68,8 @@ app.get("/", (req, res) => {
   });
 });
 
-// Server Configuration
 const PORT = process.env.PORT || 5000;
 
-// Start Server After Database Connection
 const startServer = async () => {
   try {
     await connectDB();

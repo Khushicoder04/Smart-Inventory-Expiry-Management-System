@@ -14,15 +14,25 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      const isLoginRequest = error.config?.url?.includes("/auth/login");
-      const isRegisterRequest = error.config?.url?.includes("/auth/register");
-      const isLogoutRequest = error.config?.url?.includes("/auth/logout");
-      const isMeRequest = error.config?.url?.includes("/auth/me");
+      const requestUrl = error.config?.url || "";
 
-      if (!isLoginRequest && !isRegisterRequest && !isLogoutRequest && !isMeRequest) {
-        if (!window.location.pathname.includes("/login")) {
-          window.location.href = "/login";
-        }
+      const publicAuthRequests = [
+        "/auth/login",
+        "/auth/register",
+        "/auth/google",
+        "/auth/logout",
+        "/auth/me",
+      ];
+
+      const isPublicAuthRequest = publicAuthRequests.some((route) =>
+        requestUrl.includes(route)
+      );
+
+      if (
+        !isPublicAuthRequest &&
+        !window.location.pathname.includes("/login")
+      ) {
+        window.location.href = "/login";
       }
     }
 

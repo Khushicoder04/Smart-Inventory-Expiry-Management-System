@@ -8,6 +8,14 @@ node_modules/
 .env.*
 **/.env
 **/.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+ml-service/.env
+ml-service/.env.*
+
+# Allow safe example files
 !.env.example
 !**/.env.example
 

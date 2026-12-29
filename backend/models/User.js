@@ -9,7 +9,7 @@ const userSchema = new mongoose.Schema(
       required: [true, "Name is required"],
       trim: true,
       minlength: 2,
-      maxlength: 60
+      maxlength: 60,
     },
 
     email: {
@@ -18,69 +18,85 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [/^\S+@\S+\.\S+$/, "Please enter a valid email"]
+      match: [/^\S+@\S+\.\S+$/, "Please enter a valid email"],
     },
 
+    // Local or Google authentication
+    authProvider: {
+      type: String,
+      enum: ["local", "google"],
+      default: "local",
+    },
+
+    googleId: {
+      type: String,
+      sparse: true,
+      unique: true,
+    },
+
+    // Password is required only for local accounts
     password: {
       type: String,
-      required: [true, "Password is required"],
+      required: function () {
+        return this.authProvider === "local";
+      },
       minlength: 8,
-      select: false
+      select: false,
     },
 
     role: {
       type: String,
       enum: ["Admin", "Manager", "Staff"],
-      default: "Staff"
+      default: "Staff",
     },
 
     phone: {
       type: String,
       trim: true,
-      default: ""
+      default: "",
     },
 
     profileImage: {
       type: String,
-      default: ""
+      default: "",
     },
 
     isActive: {
       type: Boolean,
-      default: true
+      default: true,
     },
 
     passwordResetToken: {
       type: String,
       default: undefined,
-      select: false
+      select: false,
     },
 
     passwordResetExpires: {
       type: Date,
       default: undefined,
-      select: false
+      select: false,
     },
 
     lastLogin: {
       type: Date,
-      default: null
+      default: null,
     },
 
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      default: null
-    }
+      default: null,
+    },
   },
   {
-    timestamps: true
+    timestamps: true,
   }
 );
 
 // Hash password before saving
 userSchema.pre("save", async function () {
-  if (!this.isModified("password")) return;
+  if (!this.isModified("password") || !this.password) return;
 
   const salt = await bcrypt.genSalt(12);
   this.password = await bcrypt.hash(this.password, salt);
@@ -88,7 +104,9 @@ userSchema.pre("save", async function () {
 
 // Compare entered password with hashed password
 userSchema.methods.comparePassword = async function (enteredPassword) {
-  return await bcrypt.compare(enteredPassword, this.password);
+  if (!this.password) return false;
+
+  return bcrypt.compare(enteredPassword, this.password);
 };
 
 // Remove sensitive information from JSON responses
@@ -99,10 +117,9 @@ userSchema.set("toJSON", {
     delete ret.passwordResetExpires;
     delete ret.__v;
     return ret;
-  }
+  },
 });
 
 const User = mongoose.model("User", userSchema);
 
 module.exports = User;
-

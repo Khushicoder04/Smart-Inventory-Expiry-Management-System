@@ -1,6 +1,9 @@
 
 const User = require("../models/User");
 const jwt = require("jsonwebtoken");
+const { OAuth2Client } = require("google-auth-library");
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const COOKIE_NAME = "sism_token";
 const TOKEN_EXPIRY = "7d";
@@ -47,7 +50,7 @@ const register = async (req, res) => {
       });
     }
 
-    if (password.length < 8) {
+    if (typeof password !== "string" || password.length < 8) {
       return res.status(400).json({
         success: false,
         message: "Password must contain at least 8 characters",
@@ -75,7 +78,6 @@ const register = async (req, res) => {
     });
 
     const token = generateToken(user._id);
-
     setAuthCookie(res, token);
 
     return res.status(201).json({
@@ -127,7 +129,6 @@ const login = async (req, res) => {
     await user.save();
 
     const token = generateToken(user._id);
-
     setAuthCookie(res, token);
 
     return res.status(200).json({
@@ -141,6 +142,98 @@ const login = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Login failed",
+    });
+  }
+};
+
+// Google Login
+const googleLogin = async (req, res) => {
+  try {
+    const { credential } = req.body;
+
+    if (!credential) {
+      return res.status(400).json({
+        success: false,
+        message: "Google credential is required",
+      });
+    }
+
+    if (!process.env.GOOGLE_CLIENT_ID) {
+      return res.status(500).json({
+        success: false,
+        message: "Google authentication is not configured",
+      });
+    }
+
+    const ticket = await googleClient.verifyIdToken({
+      idToken: credential,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+
+    const payload = ticket.getPayload();
+
+    if (!payload || !payload.email || payload.email_verified !== true) {
+      return res.status(401).json({
+        success: false,
+        message: "Google account email is not verified",
+      });
+    }
+
+    const email = payload.email.trim().toLowerCase();
+    const googleId = payload.sub;
+    const name = payload.name || email.split("@")[0];
+
+    let user = await User.findOne({
+      $or: [{ googleId }, { email }],
+    });
+
+    if (user) {
+      if (user.googleId && user.googleId !== googleId) {
+        return res.status(409).json({
+          success: false,
+          message: "This email is linked to another Google account",
+        });
+      }
+
+      if (!user.googleId) {
+        user.googleId = googleId;
+        await user.save();
+      }
+    } else {
+      user = await User.create({
+        name,
+        email,
+        googleId,
+        authProvider: "google",
+        isActive: true,
+        lastLogin: new Date(),
+      });
+    }
+
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been deactivated",
+      });
+    }
+
+    user.lastLogin = new Date();
+    await user.save();
+
+    const token = generateToken(user._id);
+    setAuthCookie(res, token);
+
+    return res.status(200).json({
+      success: true,
+      message: "Google login successful",
+      user,
+    });
+  } catch (error) {
+    console.error("Google Login Error:", error.message);
+
+    return res.status(401).json({
+      success: false,
+      message: "Google authentication failed",
     });
   }
 };
@@ -332,6 +425,7 @@ const changePassword = async (req, res) => {
 module.exports = {
   register,
   login,
+  googleLogin,
   logout,
   getMe,
   updateProfile,

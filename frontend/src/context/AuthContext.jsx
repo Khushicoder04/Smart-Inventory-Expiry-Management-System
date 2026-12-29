@@ -14,7 +14,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Restore session using the HttpOnly cookie
+  // Restore session using HttpOnly cookie
   useEffect(() => {
     const restoreSession = async () => {
       try {
@@ -30,14 +30,12 @@ export function AuthProvider({ children }) {
     restoreSession();
   }, []);
 
-  // Update user information across the application
+  // Update user information
   const updateUser = (userData) => {
-    if (userData) {
-      setUser(userData);
-    }
+    if (userData) setUser(userData);
   };
 
-  // Login
+  // Email and password login
   const login = async (email, password) => {
     setLoading(true);
 
@@ -48,7 +46,6 @@ export function AuthProvider({ children }) {
       });
 
       setUser(response.data.user);
-
       return { success: true };
     } catch (error) {
       return {
@@ -57,6 +54,30 @@ export function AuthProvider({ children }) {
           error.response?.data?.message ||
           error.message ||
           "Login failed. Please try again.",
+      };
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Google login
+  const googleLogin = async (credential) => {
+    setLoading(true);
+
+    try {
+      const response = await api.post("/auth/google", {
+        credential,
+      });
+
+      setUser(response.data.user);
+
+      return { success: true };
+    } catch (error) {
+      return {
+        success: false,
+        message:
+          error.response?.data?.message ||
+          "Google login failed. Please try again.",
       };
     } finally {
       setLoading(false);
@@ -106,6 +127,7 @@ export function AuthProvider({ children }) {
       value={{
         user,
         login,
+        googleLogin,
         register,
         logout,
         loading,
