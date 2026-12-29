@@ -88,6 +88,10 @@ function AppRoutes() {
         path="/"
         element={<Navigate to={user ? "/dashboard" : "/login"} replace />}
       />
+      <Route
+  path="/forgot-password"
+  element={<ForgotPassword />}
+/>
 
       <Route
         path="*"

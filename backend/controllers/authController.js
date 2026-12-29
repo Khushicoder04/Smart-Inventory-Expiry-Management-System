@@ -425,6 +425,8 @@ const changePassword = async (req, res) => {
 };
 
 // Forgot Password - send password reset email
+
+// Forgot Password - Send OTP to the registered user's email
 const forgotPassword = async (req, res) => {
   try {
     const email = req.body.email?.trim().toLowerCase();
@@ -432,149 +434,288 @@ const forgotPassword = async (req, res) => {
     if (!email) {
       return res.status(400).json({
         success: false,
-        message: "Email address is required",
+        message: "Email address is required.",
+      });
+    }
+
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
+      console.error("Gmail SMTP environment variables are missing.");
+
+      return res.status(500).json({
+        success: false,
+        message: "Email service is not configured.",
       });
     }
 
     const user = await User.findOne({ email });
 
-    // Always return the same message to prevent email enumeration
-    const response = {
+    // Do not reveal whether an email is registered.
+    const genericResponse = {
       success: true,
-      message: "If an account exists with this email, a password reset link has been sent.",
+      message: "If an account exists with this email, an OTP will be sent.",
     };
 
     if (!user || !user.isActive) {
-      return res.status(200).json(response);
+      return res.status(200).json(genericResponse);
     }
 
-    // Generate a secure random token
-    const resetToken = crypto.randomBytes(32).toString("hex");
+    const now = Date.now();
 
-    // Store only the hashed token in MongoDB
-    user.passwordResetToken = crypto
-      .createHash("sha256")
-      .update(resetToken)
-      .digest("hex");
-
-    user.passwordResetExpires = Date.now() + 15 * 60 * 1000;
-
-    await user.save();
-
-    const frontendUrl = process.env.CLIENT_URL;
-
-    if (!frontendUrl || !process.env.GMAIL_USER || !process.env.GMAIL_APP_PASSWORD) {
-      user.passwordResetToken = undefined;
-      user.passwordResetExpires = undefined;
-      await user.save();
-
-      console.error("Password reset email environment variables are missing");
-
-      return res.status(500).json({
+    // Resend cooldown: 60 seconds
+    if (
+      user.passwordResetOtpLastSentAt &&
+      now - new Date(user.passwordResetOtpLastSentAt).getTime() < 60000
+    ) {
+      return res.status(429).json({
         success: false,
-        message: "Email service is not configured",
+        message: "Please wait 60 seconds before requesting another OTP.",
       });
     }
 
- console.log("SMTP CHECK:", {
-  user: process.env.GMAIL_USER,
-  passwordExists: Boolean(process.env.GMAIL_APP_PASSWORD),
-  passwordLength: process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "").length,
-});
+    // Generate six-digit OTP
+    const otp = crypto.randomInt(100000, 1000000).toString();
+
+    // Store only OTP hash
+    user.passwordResetOtpHash = crypto
+      .createHash("sha256")
+      .update(otp)
+      .digest("hex");
+
+    user.passwordResetOtpExpires = new Date(now + 5 * 60 * 1000);
+    user.passwordResetOtpAttempts = 0;
+    user.passwordResetOtpLastSentAt = new Date(now);
+
+    // Invalidate any previously verified reset token
+    user.passwordResetVerifiedTokenHash = undefined;
+    user.passwordResetVerifiedTokenExpires = undefined;
+
+    // Clear old link-based reset fields
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+
+    await user.save();
 
     const transporter = nodemailer.createTransport({
-      service: "gmail",
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
       auth: {
-        user: process.env.GMAIL_USER,
-        pass: process.env.GMAIL_APP_PASSWORD,
+        user: process.env.GMAIL_USER.trim(),
+        pass: process.env.GMAIL_APP_PASSWORD.replace(/\s/g, ""),
       },
     });
 
-    const resetUrl = `${frontendUrl.replace(/\/$/, "")}/reset-password/${resetToken}`;
+    try {
+      // IMPORTANT: Send to the actual user's registered email.
+      await transporter.sendMail({
+        from: `"SISM Support" <${process.env.GMAIL_USER.trim()}>`,
+        to: user.email,
+        subject: "Your SISM Password Reset OTP",
+        text: `Hello ${user.name},
 
-    await transporter.sendMail({
-      from: `"SISM Support" <${process.env.GMAIL_USER}>`,
-      to: user.email,
-      subject: "Reset Your SISM Password",
-      html: `
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 25px;">
-          <h2 style="color: #2563eb;">SISM Password Reset</h2>
-          <p>Hello ${user.name},</p>
-          <p>We received a request to reset your SISM account password.</p>
-          <p>Click the button below to create a new password:</p>
-          <a href="${resetUrl}"
-             style="display: inline-block; background: #2563eb; color: white;
-             padding: 12px 22px; text-decoration: none; border-radius: 6px;">
-            Reset Password
-          </a>
-          <p>This link expires in 15 minutes and can only be used once.</p>
-          <p>If you did not request this, you can ignore this email.</p>
-          <p>— SISM Support Team</p>
-        </div>
-      `,
-    });
+Your SISM password reset OTP is: ${otp}
 
-    return res.status(200).json(response);
+This OTP is valid for 5 minutes.
+
+If you did not request a password reset, please ignore this email.
+
+SISM Support Team`,
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:550px;margin:auto;padding:25px;border:1px solid #eee;border-radius:12px;">
+            <h2 style="color:#2563eb;">SISM Password Reset</h2>
+            <p>Hello ${user.name},</p>
+            <p>Use the following OTP to reset your SISM password:</p>
+            <div style="background:#eff6ff;padding:20px;text-align:center;border-radius:10px;">
+              <h1 style="letter-spacing:8px;color:#2563eb;margin:0;">${otp}</h1>
+            </div>
+            <p>This OTP expires in <b>5 minutes</b>.</p>
+            <p>If you did not request this, please ignore this email.</p>
+            <p>— SISM Support Team</p>
+          </div>
+        `,
+      });
+    } catch (mailError) {
+      console.error("OTP Email Sending Error:", mailError);
+
+      user.passwordResetOtpHash = undefined;
+      user.passwordResetOtpExpires = undefined;
+      user.passwordResetOtpAttempts = 0;
+      user.passwordResetOtpLastSentAt = undefined;
+
+      await user.save();
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to send OTP. Please try again.",
+      });
+    }
+
+    console.log(`Password reset OTP sent to ${user.email}`);
+
+    return res.status(200).json(genericResponse);
   } catch (error) {
     console.error("Forgot Password Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to send password reset email. Please try again.",
+      message: "Unable to send OTP. Please try again.",
     });
   }
 };
 
 
-// Reset Password - verify token and save new password
-const resetPassword = async (req, res) => {
+// Verify OTP
+const verifyResetOtp = async (req, res) => {
   try {
-    const { token } = req.params;
-    const { password, confirmPassword } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    const otp = String(req.body.otp || "").trim();
 
-    if (!token || !password || !confirmPassword) {
+    if (!email || !/^\d{6}$/.test(otp)) {
       return res.status(400).json({
         success: false,
-        message: "All fields are required",
+        message: "Enter a valid email and 6-digit OTP.",
+      });
+    }
+
+    const user = await User.findOne({ email }).select(
+      "+passwordResetOtpHash +passwordResetOtpExpires +passwordResetOtpAttempts"
+    );
+
+    if (
+      !user ||
+      !user.isActive ||
+      !user.passwordResetOtpHash ||
+      !user.passwordResetOtpExpires ||
+      new Date(user.passwordResetOtpExpires).getTime() < Date.now()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP is invalid or expired. Please request a new OTP.",
+      });
+    }
+
+    if (user.passwordResetOtpAttempts >= 5) {
+      user.passwordResetOtpHash = undefined;
+      user.passwordResetOtpExpires = undefined;
+      await user.save();
+
+      return res.status(429).json({
+        success: false,
+        message: "Too many incorrect attempts. Request a new OTP.",
+      });
+    }
+
+    const enteredOtpHash = crypto
+      .createHash("sha256")
+      .update(otp)
+      .digest("hex");
+
+    if (enteredOtpHash !== user.passwordResetOtpHash) {
+      user.passwordResetOtpAttempts += 1;
+      await user.save();
+
+      return res.status(400).json({
+        success: false,
+        message: `Incorrect OTP. ${5 - user.passwordResetOtpAttempts} attempts remaining.`,
+      });
+    }
+
+    // Generate a temporary password-reset authorization token.
+    const resetToken = crypto.randomBytes(32).toString("hex");
+
+    user.passwordResetVerifiedTokenHash = crypto
+      .createHash("sha256")
+      .update(resetToken)
+      .digest("hex");
+
+    user.passwordResetVerifiedTokenExpires = new Date(
+      Date.now() + 10 * 60 * 1000
+    );
+
+    user.passwordResetOtpHash = undefined;
+    user.passwordResetOtpExpires = undefined;
+    user.passwordResetOtpAttempts = 0;
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "OTP verified successfully.",
+      resetToken,
+    });
+  } catch (error) {
+    console.error("Verify OTP Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to verify OTP.",
+    });
+  }
+};
+
+
+// Reset Password - after successful OTP verification
+const resetPassword = async (req, res) => {
+  try {
+    const { email, resetToken, password, confirmPassword } = req.body;
+
+    if (!email || !resetToken || !password || !confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "All fields are required.",
       });
     }
 
     if (typeof password !== "string" || password.length < 8) {
       return res.status(400).json({
         success: false,
-        message: "Password must contain at least 8 characters",
+        message: "Password must contain at least 8 characters.",
       });
     }
 
     if (password !== confirmPassword) {
       return res.status(400).json({
         success: false,
-        message: "Passwords do not match",
+        message: "Passwords do not match.",
       });
     }
 
-    const hashedToken = crypto
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const tokenHash = crypto
       .createHash("sha256")
-      .update(token)
+      .update(resetToken)
       .digest("hex");
 
     const user = await User.findOne({
-      passwordResetToken: hashedToken,
-      passwordResetExpires: { $gt: Date.now() },
-    }).select("+passwordResetToken +passwordResetExpires");
+      email: normalizedEmail,
+      passwordResetVerifiedTokenHash: tokenHash,
+      passwordResetVerifiedTokenExpires: { $gt: new Date() },
+      isActive: true,
+    }).select(
+      "+password +passwordResetVerifiedTokenHash +passwordResetVerifiedTokenExpires"
+    );
 
     if (!user) {
       return res.status(400).json({
         success: false,
-        message: "Password reset link is invalid or expired",
+        message: "Password reset session is invalid or expired. Please verify your OTP again.",
       });
     }
 
-    // Set the new password; the User model hashes it before saving
+    // User model's pre-save hook will hash the password.
     user.password = password;
+
+    // Allow Google users to use email/password login after reset.
     user.authProvider = "local";
 
-    // Make the reset token unusable after a successful reset
+    // Clear all reset credentials.
+    user.passwordResetVerifiedTokenHash = undefined;
+    user.passwordResetVerifiedTokenExpires = undefined;
+    user.passwordResetOtpHash = undefined;
+    user.passwordResetOtpExpires = undefined;
+    user.passwordResetOtpAttempts = 0;
+    user.passwordResetOtpLastSentAt = undefined;
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
 
@@ -589,16 +730,18 @@ const resetPassword = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Unable to reset password",
+      message: "Unable to reset password.",
     });
   }
 };
+
 
 module.exports = {
   register,
   login,
   googleLogin,
   forgotPassword,
+  verifyResetOtp,
   resetPassword,
   logout,
   getMe,

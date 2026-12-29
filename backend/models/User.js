@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs");
 
 const userSchema = new mongoose.Schema(
   {
+    // Basic user information
     name: {
       type: String,
       required: [true, "Name is required"],
@@ -44,12 +45,14 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    // User role
     role: {
       type: String,
       enum: ["Admin", "Manager", "Staff"],
       default: "Staff",
     },
 
+    // Profile information
     phone: {
       type: String,
       trim: true,
@@ -61,11 +64,13 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    // Account status
     isActive: {
       type: Boolean,
       default: true,
     },
 
+    // Legacy password reset fields
     passwordResetToken: {
       type: String,
       default: undefined,
@@ -78,11 +83,51 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    // Email OTP password reset fields
+    passwordResetOtpHash: {
+      type: String,
+      default: undefined,
+      select: false,
+    },
+
+    passwordResetOtpExpires: {
+      type: Date,
+      default: undefined,
+      select: false,
+    },
+
+    passwordResetOtpAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
+
+    passwordResetOtpLastSentAt: {
+      type: Date,
+      default: undefined,
+      select: false,
+    },
+
+    // Temporary token after successful OTP verification
+    passwordResetVerifiedTokenHash: {
+      type: String,
+      default: undefined,
+      select: false,
+    },
+
+    passwordResetVerifiedTokenExpires: {
+      type: Date,
+      default: undefined,
+      select: false,
+    },
+
+    // Login information
     lastLogin: {
       type: Date,
       default: null,
     },
 
+    // User creation information
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -102,7 +147,7 @@ userSchema.pre("save", async function () {
   this.password = await bcrypt.hash(this.password, salt);
 });
 
-// Compare entered password with hashed password
+// Compare entered password with stored hashed password
 userSchema.methods.comparePassword = async function (enteredPassword) {
   if (!this.password) return false;
 
@@ -115,7 +160,17 @@ userSchema.set("toJSON", {
     delete ret.password;
     delete ret.passwordResetToken;
     delete ret.passwordResetExpires;
+
+    delete ret.passwordResetOtpHash;
+    delete ret.passwordResetOtpExpires;
+    delete ret.passwordResetOtpAttempts;
+    delete ret.passwordResetOtpLastSentAt;
+
+    delete ret.passwordResetVerifiedTokenHash;
+    delete ret.passwordResetVerifiedTokenExpires;
+
     delete ret.__v;
+
     return ret;
   },
 });
